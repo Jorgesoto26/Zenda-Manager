@@ -1,16 +1,18 @@
 // Zenda Manager Service Worker (PWA Offline & Installable)
-const CACHE_NAME = 'zenda-manager-pwa-v4';
+const CACHE_NAME = 'zenda-manager-pwa-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
+  '/manifest.json?v=2',
+  '/pwa-icons/icon-192-v2.png',
+  '/pwa-icons/icon-512-v2.png',
+  '/pwa-icons/maskable-512-v2.png',
+  '/pwa-icons/apple-touch-icon-v2.png',
   '/apple-touch-icon.png',
+  '/apple-touch-icon-precomposed.png',
   '/favicon.ico',
   '/favicon.svg',
-  '/assets/icon-192.png',
-  '/assets/icon-512.png',
-  '/assets/logo.png',
-  '/assets/logo_round.png'
+  '/assets/logo.png'
 ];
 
 self.addEventListener('install', (event) => {
