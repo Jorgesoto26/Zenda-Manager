@@ -14,7 +14,7 @@ export function DashboardLayout() {
   }, [location.pathname]);
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-slate-50">
+    <div className="flex h-screen h-[100dvh] w-full overflow-hidden bg-slate-50">
       {/* Sidebar (fijo en desktop, drawer deslizante en mobile) */}
       <Sidebar
         isOpen={sidebarOpen}
