@@ -14,7 +14,7 @@ export function DashboardLayout() {
   }, [location.pathname]);
 
   return (
-    <div className="flex h-screen h-[100dvh] w-full overflow-hidden bg-slate-50">
+    <div className="flex h-screen h-[100dvh] w-full max-w-[100vw] overflow-hidden bg-slate-50 overscroll-none">
       {/* Sidebar (fijo en desktop, drawer deslizante en mobile) */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -22,11 +22,11 @@ export function DashboardLayout() {
       />
 
       {/* Contenido principal */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+      <div className="flex flex-col flex-1 min-w-0 w-full max-w-full overflow-hidden">
         <Topbar onToggleSidebar={() => setSidebarOpen((prev) => !prev)} />
         <SupportBanner />
-        <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 md:p-8">
-          <div className="max-w-7xl mx-auto">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-6 md:p-8 overscroll-contain">
+          <div className="max-w-7xl mx-auto w-full">
             <Outlet />
           </div>
         </main>

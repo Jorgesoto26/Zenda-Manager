@@ -123,7 +123,9 @@ export function Sidebar({ isOpen, onClose }) {
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-50 w-64 max-w-[80vw] sm:w-72 bg-slate-900 text-slate-300 flex flex-col shrink-0 border-r border-slate-800 select-none transition-transform duration-300 ease-in-out lg:static lg:w-64 lg:translate-x-0',
-          isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+          isOpen
+            ? 'translate-x-0 shadow-2xl visible pointer-events-auto'
+            : '-translate-x-full invisible pointer-events-none lg:visible lg:pointer-events-auto'
         )}
       >
         {/* Brand Header */}
