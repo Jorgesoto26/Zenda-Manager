@@ -242,7 +242,7 @@ export default function Administradores() {
             }));
             setCreateModalOpen(true);
           }}
-          className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+          className="gap-2 bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           <span>Nuevo Administrador</span>
@@ -276,7 +276,7 @@ export default function Administradores() {
               No se encontraron administradores registrados.
             </div>
           ) : (
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-sm min-w-[750px]">
               <thead className="bg-slate-50 border-b border-slate-200/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>
                   <th className="px-6 py-3.5">Administrador</th>
@@ -416,7 +416,7 @@ export default function Administradores() {
         description="Registra un usuario administrador para gestionar una organización en Zenda."
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Nombre *</label>
               <Input
@@ -436,7 +436,7 @@ export default function Administradores() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Correo Electrónico *
@@ -486,7 +486,7 @@ export default function Administradores() {
             <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">
               Límites y Permisos Sugeridos
             </h4>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-[11px] text-slate-500 block mb-1">Dinero Máx Caja</label>
                 <Input

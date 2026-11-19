@@ -65,31 +65,24 @@ export async function getOrganizacionById(id) {
     .eq('id', id)
     .single();
 
-  if (!error && data) {
-    return data;
-  }
+  const result = (!error && data) ? data : simpleData;
 
-  const { data: simpleData, error: simpleError } = await supabase
-    .from('organizaciones')
-    .select('*')
-    .eq('id', id)
-    .single();
-  if (simpleError) throw simpleError;
-
-  if (simpleData?.admin_id) {
+  if (result) {
     try {
-      const { data: adminData } = await supabase
-        .from('profiles')
-        .select('id, nombre, apellido, activo')
-        .eq('id', simpleData.admin_id)
+      const { data: bConfig } = await supabase
+        .from('billing_config')
+        .select('*')
+        .eq('organizacion_id', id)
         .maybeSingle();
-      if (adminData) {
-        simpleData.admin = adminData;
-      }
-    } catch {}
+      result.billing_config = bConfig || null;
+      result.tiene_precio_especial = Boolean(bConfig?.tiene_precio_especial);
+      result.precio_por_ruta = bConfig?.precio_por_ruta || null;
+    } catch (bErr) {
+      console.warn('Aviso consultando billing_config para organización:', bErr);
+    }
   }
 
-  return simpleData;
+  return result;
 }
 
 export async function createOrganizacion({
@@ -100,6 +93,8 @@ export async function createOrganizacion({
   adminId,
   modoApertura = 'admin_masivo',
   emailContacto,
+  tienePrecioEspecial = false,
+  precioEspecialRuta = null,
 }) {
   const payload = {
     nombre,
@@ -138,13 +133,33 @@ export async function createOrganizacion({
       .eq('id', adminId);
   }
 
+  // Configurar parámetros iniciales de facturación / precio especial
+  if (data?.id) {
+    try {
+      const billingPayload = {
+        organizacion_id: data.id,
+        tiene_precio_especial: Boolean(tienePrecioEspecial),
+        precio_por_ruta: tienePrecioEspecial && precioEspecialRuta ? Number(precioEspecialRuta) : null,
+      };
+      await supabase
+        .from('billing_config')
+        .upsert(billingPayload, { onConflict: 'organizacion_id' });
+    } catch (billingErr) {
+      console.warn('Aviso configurando billing_config inicial:', billingErr);
+    }
+  }
+
   // Registrar auditoría
   await logAuditAction({
     organizacionId: data.id,
     modulo: 'organizaciones',
     accion: 'crear',
     registroId: data.id,
-    datosPosteriores: data,
+    datosPosteriores: {
+      ...data,
+      tiene_precio_especial: tienePrecioEspecial,
+      precio_especial_ruta: precioEspecialRuta,
+    },
     motivo: 'Creación de nueva organización desde Zenda Manager',
   });
 
@@ -154,10 +169,13 @@ export async function createOrganizacion({
 export async function updateOrganizacion(id, updates) {
   const { data: previa } = await supabase.from('organizaciones').select('*').eq('id', id).single();
 
+  // Separar campos de billing_config si vienen en el formulario
+  const { tiene_precio_especial, precio_por_ruta, ...orgUpdates } = updates;
+
   const { data, error } = await supabase
     .from('organizaciones')
     .update({
-      ...updates,
+      ...orgUpdates,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)
@@ -165,6 +183,27 @@ export async function updateOrganizacion(id, updates) {
     .single();
 
   if (error) throw error;
+
+  // Actualizar billing_config si se modificaron tarifas especiales
+  if (tiene_precio_especial !== undefined || precio_por_ruta !== undefined) {
+    try {
+      const bPayload = {
+        organizacion_id: id,
+        updated_at: new Date().toISOString(),
+      };
+      if (tiene_precio_especial !== undefined) {
+        bPayload.tiene_precio_especial = Boolean(tiene_precio_especial);
+      }
+      if (precio_por_ruta !== undefined) {
+        bPayload.precio_por_ruta = tiene_precio_especial ? Number(precio_por_ruta) : null;
+      }
+      await supabase
+        .from('billing_config')
+        .upsert(bPayload, { onConflict: 'organizacion_id' });
+    } catch (bErr) {
+      console.warn('Aviso actualizando billing_config en updateOrganizacion:', bErr);
+    }
+  }
 
   // Si se actualizó admin_id y el perfil no tenía organización asignada, vincularlo
   if (updates.admin_id && updates.admin_id !== previa?.admin_id) {

@@ -15,6 +15,7 @@ import {
   Phone,
   Mail,
   MapPin,
+  Receipt,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -52,6 +53,8 @@ export default function Organizaciones() {
     emailContacto: '',
     modoApertura: 'admin_masivo',
     adminId: '',
+    tienePrecioEspecial: false,
+    precioEspecialRuta: '',
   });
   const [creating, setCreating] = useState(false);
   const [availableAdmins, setAvailableAdmins] = useState([]);
@@ -140,6 +143,8 @@ export default function Organizaciones() {
         emailContacto: '',
         modoApertura: 'admin_masivo',
         adminId: '',
+        tienePrecioEspecial: false,
+        precioEspecialRuta: '',
       });
       loadOrgs();
     } catch (err) {
@@ -219,15 +224,23 @@ export default function Organizaciones() {
             Administración central de empresas, franquicias y configuraciones de Zenda
           </p>
         </div>
-        <Button
-          onClick={() => setCreateModalOpen(true)}
-          disabled={!isSuperAdmin}
-          title={!isSuperAdmin ? `Solo Superadministradores pueden crear organizaciones (Rol actual: ${rolSoporte || 'técnico'})` : ''}
-          className="gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Nueva Organización</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
+          <Link to="/facturacion" className="flex-1 sm:flex-initial">
+            <Button variant="outline" className="w-full sm:w-auto gap-2 text-slate-700 hover:text-blue-600 bg-white shadow-xs text-xs sm:text-sm">
+              <Receipt className="h-4 w-4" />
+              <span>Facturación</span>
+            </Button>
+          </Link>
+          <Button
+            onClick={() => setCreateModalOpen(true)}
+            disabled={!isSuperAdmin}
+            title={!isSuperAdmin ? `Solo Superadministradores pueden crear organizaciones (Rol actual: ${rolSoporte || 'técnico'})` : ''}
+            className="flex-1 sm:flex-initial gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-sm disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Nueva Organización</span>
+          </Button>
+        </div>
       </div>
 
       {/* Barra de Filtros y Búsqueda */}
@@ -421,7 +434,7 @@ export default function Organizaciones() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 NIT / Identificación
@@ -504,6 +517,59 @@ export default function Organizaciones() {
             <p className="text-[11px] text-slate-500 mt-1">
               Puedes seleccionar a un administrador existente en la plataforma para que lidere esta organización.
             </p>
+          </div>
+
+          {/* Configuración de Tarifa / Precio por Ruta */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-900 block">
+                  Tarifa de Facturación por Ruta
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  ¿Asignar un precio especial diferenciado a este cliente?
+                </span>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.tienePrecioEspecial}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      tienePrecioEspecial: e.target.checked,
+                      precioEspecialRuta: e.target.checked ? (formData.precioEspecialRuta || '35000') : '',
+                    })
+                  }
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+              </label>
+            </div>
+
+            {formData.tienePrecioEspecial ? (
+              <div className="pt-2 border-t border-slate-200/80 space-y-1">
+                <label className="block text-xs font-semibold text-amber-900">
+                  ⭐ Tarifa Especial por Ruta (COP / mes) *
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={formData.precioEspecialRuta}
+                  onChange={(e) => setFormData({ ...formData, precioEspecialRuta: e.target.value })}
+                  placeholder="Ej: 35000"
+                  required
+                />
+                <p className="text-[11px] text-amber-700">
+                  Esta organización tendrá cobros mensuales calculados a este precio especial en vez de la tarifa estándar global.
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500 italic">
+                Se aplicará la tarifa estándar global del sistema (parametrizada actualmente en $40.000 COP / ruta mensual).
+              </p>
+            )}
           </div>
 
           <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">

@@ -6,13 +6,49 @@ export async function getUsuarios({
   rol = 'todos',
   estado = 'todos',
   search = '',
-  limit = 50,
+  limit = 200,
 } = {}) {
+  // 1. Intentar primero con la RPC segura manager_get_usuarios (que resuelve email real de auth.users)
+  try {
+    const { data: rpcData, error: rpcError } = await supabase.rpc('manager_get_usuarios', {
+      p_organizacion_id: organizacionId || null,
+      p_rol: rol && rol !== 'todos' ? rol : null,
+      p_estado: estado && estado !== 'todos' ? estado : null,
+      p_search: search ? search.trim() : null,
+      p_limit: limit || 200,
+    });
+
+    if (rpcError) {
+      console.warn('Aviso RPC manager_get_usuarios falló (usando fallback):', rpcError.message || rpcError);
+    } else if (rpcData) {
+      return rpcData.map((u) => ({
+        ...u,
+        organizacion: u.organizacion_id
+          ? {
+              id: u.organizacion_id,
+              nombre: u.organizacion_nombre,
+              estado: u.organizacion_estado,
+            }
+          : null,
+        superior: u.superior_id
+          ? {
+              id: u.superior_id,
+              nombre: u.superior_nombre,
+              rol: u.superior_rol,
+            }
+          : null,
+      }));
+    }
+  } catch (err) {
+    console.warn('Error capturado en RPC manager_get_usuarios:', err);
+  }
+
+  // 2. Fallback relacional directo si la RPC aún no ha sido aplicada
   let query = supabase
     .from('profiles')
     .select(`
       *,
-      organizacion:organizaciones(id, nombre, nit, estado),
+      organizacion:organizaciones(id, nombre, nit, estado, email_contacto, telefono),
       superior:profiles!profiles_superior_id_fkey(id, nombre, apellido, rol)
     `)
     .order('created_at', { ascending: false })
@@ -36,24 +72,28 @@ export async function getUsuarios({
   }
 
   const { data, error } = await query;
-  if (error) {
-    // Fallback simple
-    let simpleQuery = supabase
-      .from('profiles')
-      .select('*')
-      .order('nombre', { ascending: true })
-      .limit(limit);
-    if (organizacionId) simpleQuery = simpleQuery.eq('organizacion_id', organizacionId);
-    if (rol && rol !== 'todos') simpleQuery = simpleQuery.eq('rol', rol);
-    if (estado === 'activos') simpleQuery = simpleQuery.eq('activo', true);
-    if (estado === 'inactivos') simpleQuery = simpleQuery.eq('activo', false);
-
-    const { data: sData, error: sErr } = await simpleQuery;
-    if (sErr) throw sErr;
-    return sData || [];
+  if (!error && data) {
+    return data.map((u) => ({
+      ...u,
+      email: u.email || (u.rol === 'admin' ? u.organizacion?.email_contacto : null) || '',
+      telefono: u.telefono || (u.rol === 'admin' ? u.organizacion?.telefono : null) || '',
+    }));
   }
 
-  return data || [];
+  // Fallback simple
+  let simpleQuery = supabase
+    .from('profiles')
+    .select('*')
+    .order('nombre', { ascending: true })
+    .limit(limit);
+  if (organizacionId) simpleQuery = simpleQuery.eq('organizacion_id', organizacionId);
+  if (rol && rol !== 'todos') simpleQuery = simpleQuery.eq('rol', rol);
+  if (estado === 'activos') simpleQuery = simpleQuery.eq('activo', true);
+  if (estado === 'inactivos') simpleQuery = simpleQuery.eq('activo', false);
+
+  const { data: sData, error: sErr } = await simpleQuery;
+  if (sErr) throw sErr;
+  return sData || [];
 }
 
 export async function updateUsuario(id, updates) {

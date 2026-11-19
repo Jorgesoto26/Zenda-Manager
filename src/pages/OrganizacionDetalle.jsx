@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import {
   Building2,
   ArrowLeft,
@@ -15,12 +15,14 @@ import {
   AlertTriangle,
   Layers,
   Clock,
+  Receipt,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
+import { OrganizacionFacturacionTab } from '@/components/billing/OrganizacionFacturacionTab';
 import {
   getOrganizacionById,
   updateOrganizacion,
@@ -44,7 +46,20 @@ export default function OrganizacionDetalle() {
   const [usuarios, setUsuarios] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('general'); // 'general' | 'equipo' | 'auditoria'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(urlTab || 'general'); // 'general' | 'equipo' | 'facturacion' | 'auditoria'
+
+  useEffect(() => {
+    if (urlTab && urlTab !== activeTab) {
+      setActiveTab(urlTab);
+    }
+  }, [urlTab]);
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    setSearchParams({ tab });
+  };
   const [availableAdmins, setAvailableAdmins] = useState([]);
 
   // Modal Asignar Administrador
@@ -80,6 +95,8 @@ export default function OrganizacionDetalle() {
           email_contacto: orgData.email_contacto || '',
           modo_apertura_caja: orgData.modo_apertura_caja || 'admin_masivo',
           admin_id: orgData.admin_id || '',
+          tiene_precio_especial: Boolean(orgData.tiene_precio_especial),
+          precio_por_ruta: orgData.precio_por_ruta || '',
         });
       }
     } catch (err) {
@@ -156,32 +173,34 @@ export default function OrganizacionDetalle() {
   return (
     <div className="space-y-6">
       {/* Barra superior con navegación */}
-      <div className="flex items-center gap-3">
-        <Link
-          to="/organizaciones"
-          className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white border border-transparent hover:border-slate-200 transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold text-slate-900 truncate tracking-tight">
-              {org.nombre}
-            </h1>
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeConfig.bg}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${badgeConfig.dot}`} />
-              {badgeConfig.label}
-            </span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/organizaciones"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white border border-transparent hover:border-slate-200 transition-colors shrink-0"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 truncate tracking-tight">
+                {org.nombre}
+              </h1>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeConfig.bg}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${badgeConfig.dot}`} />
+                {badgeConfig.label}
+              </span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+              ID: <span className="font-mono text-slate-600">{org.id.slice(0, 8)}...</span> · Creada el{' '}
+              {formatDate(org.created_at)}
+            </p>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            ID: <span className="font-mono text-slate-600">{org.id}</span> · Creada el{' '}
-            {formatDate(org.created_at)}
-          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pl-11 sm:pl-0">
           <Button
             variant={isSelected ? 'default' : 'outline'}
             size="sm"
@@ -204,10 +223,10 @@ export default function OrganizacionDetalle() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 gap-6">
+      <div className="flex border-b border-slate-200 gap-4 sm:gap-6 overflow-x-auto no-scrollbar whitespace-nowrap">
         <button
-          onClick={() => setActiveTab('general')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-colors ${
+          onClick={() => handleTabChange('general')}
+          className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors shrink-0 ${
             activeTab === 'general'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -216,8 +235,8 @@ export default function OrganizacionDetalle() {
           Información General & Identidad
         </button>
         <button
-          onClick={() => setActiveTab('equipo')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-colors ${
+          onClick={() => handleTabChange('equipo')}
+          className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors shrink-0 ${
             activeTab === 'equipo'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -226,8 +245,19 @@ export default function OrganizacionDetalle() {
           Administrador & Equipo ({usuarios.length})
         </button>
         <button
-          onClick={() => setActiveTab('auditoria')}
-          className={`pb-3 text-sm font-semibold border-b-2 transition-colors ${
+          onClick={() => handleTabChange('facturacion')}
+          className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
+            activeTab === 'facturacion'
+              ? 'border-blue-600 text-blue-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <Receipt className="h-4 w-4" />
+          <span>Facturación & Pagos</span>
+        </button>
+        <button
+          onClick={() => handleTabChange('auditoria')}
+          className={`pb-3 text-xs sm:text-sm font-semibold border-b-2 transition-colors shrink-0 ${
             activeTab === 'auditoria'
               ? 'border-blue-600 text-blue-600'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -426,6 +456,11 @@ export default function OrganizacionDetalle() {
         </Card>
       )}
 
+      {/* Tab: Facturación & Pagos */}
+      {activeTab === 'facturacion' && (
+        <OrganizacionFacturacionTab org={org} usuarios={usuarios} />
+      )}
+
       {/* Tab: Auditoría */}
       {activeTab === 'auditoria' && (
         <Card>
@@ -563,6 +598,59 @@ export default function OrganizacionDetalle() {
             <p className="text-[11px] text-slate-500 mt-1">
               Permite asociar a un administrador existente en la plataforma.
             </p>
+          </div>
+
+          {/* Configuración de Tarifa / Precio Especial por Ruta */}
+          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold text-slate-900 block">
+                  Tarifa de Facturación por Ruta
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  ¿Habilitar tarifa especial diferenciada para esta organización?
+                </span>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editData.tiene_precio_especial)}
+                  onChange={(e) =>
+                    setEditData({
+                      ...editData,
+                      tiene_precio_especial: e.target.checked,
+                      precio_por_ruta: e.target.checked ? (editData.precio_por_ruta || '35000') : '',
+                    })
+                  }
+                  className="sr-only peer"
+                />
+                <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+              </label>
+            </div>
+
+            {editData.tiene_precio_especial ? (
+              <div className="pt-2 border-t border-slate-200/80 space-y-1">
+                <label className="block text-xs font-semibold text-amber-900">
+                  ⭐ Tarifa Especial por Ruta (COP / mes) *
+                </label>
+                <Input
+                  type="number"
+                  min="0"
+                  step="1000"
+                  value={editData.precio_por_ruta || ''}
+                  onChange={(e) => setEditData({ ...editData, precio_por_ruta: e.target.value })}
+                  placeholder="Ej: 35000"
+                  required
+                />
+                <p className="text-[11px] text-amber-700">
+                  Las facturas y cortes mensuales de esta organización se calcularán con esta tarifa personalizada.
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500 italic">
+                Aplica la tarifa estándar global del sistema (parametrizada actualmente en $40.000 COP / ruta mensual).
+              </p>
+            )}
           </div>
 
           <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">

@@ -72,7 +72,7 @@ export default function SoporteTecnico() {
           size="sm"
           onClick={handleRefresh}
           loading={refreshing}
-          className="gap-2 bg-white"
+          className="gap-2 bg-white w-full sm:w-auto"
         >
           <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
           <span>Ejecutar Diagnóstico</span>
@@ -160,7 +160,7 @@ export default function SoporteTecnico() {
               No hay cajas abiertas en este momento.
             </div>
           ) : (
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-sm min-w-[700px]">
               <thead className="bg-slate-50 border-b border-slate-200/80 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>
                   <th className="px-6 py-3.5">Usuario / Vendedor</th>

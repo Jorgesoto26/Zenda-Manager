@@ -12,11 +12,13 @@ import {
   RefreshCw,
   Clock,
   Layers,
+  Receipt,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { getDashboardMetrics, getRecentActivity } from '@/services/metricsService';
+import { getPendingApprovals } from '@/services/billingManagerService';
 import { useSupport } from '@/context/SupportContext';
 import { formatCurrency, formatDateTime } from '@/lib/utils';
 
@@ -24,17 +26,20 @@ export default function Dashboard() {
   const { selectedOrgId, selectedOrg } = useSupport();
   const [metrics, setMetrics] = useState(null);
   const [activity, setActivity] = useState([]);
+  const [pendingBillingCount, setPendingBillingCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
-      const [metricsData, activityData] = await Promise.all([
+      const [metricsData, activityData, pendingBilling] = await Promise.all([
         getDashboardMetrics(selectedOrgId),
         getRecentActivity(8),
+        getPendingApprovals().catch(() => ({ data: [] })),
       ]);
       setMetrics(metricsData);
       setActivity(activityData);
+      setPendingBillingCount(pendingBilling?.data?.length || 0);
     } catch (err) {
       console.error('Error cargando dashboard:', err);
     } finally {
@@ -70,7 +75,7 @@ export default function Dashboard() {
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -79,7 +84,8 @@ export default function Dashboard() {
             className="gap-2 text-slate-600 bg-white"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>Actualizar datos</span>
+            <span className="hidden xs:inline">Actualizar</span>
+            <span className="xs:hidden">Recargar</span>
           </Button>
           <Link to="/organizaciones">
             <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white">
@@ -89,6 +95,31 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
+
+      {/* Alerta de Facturación Pendiente si existen comprobantes por validar */}
+      {pendingBillingCount > 0 && (
+        <div className="bg-amber-50 border border-amber-300/90 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-fade-in">
+          <div className="flex items-center gap-3.5">
+            <div className="h-10 w-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+              <Receipt className="h-5 w-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-amber-950">
+                {pendingBillingCount} {pendingBillingCount === 1 ? 'comprobante de pago pendiente' : 'comprobantes de pago pendientes'} de validación
+              </h4>
+              <p className="text-xs text-amber-800 mt-0.5">
+                Hay transferencias reportadas por administradores de organizaciones esperando conciliación.
+              </p>
+            </div>
+          </div>
+          <Link to="/facturacion?tab=aprobaciones" className="self-end sm:self-center shrink-0">
+            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 shadow-xs">
+              <span>Revisar Bandeja</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Grid de Métricas Principales */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -239,7 +270,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Actividad Reciente */}
         <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-slate-100">
+          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
             <div>
               <CardTitle className="text-base font-semibold text-slate-900">
                 Últimas Transacciones Registradas
@@ -250,7 +281,7 @@ export default function Dashboard() {
             </div>
             <Link
               to="/auditoria"
-              className="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              className="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1 self-start sm:self-auto"
             >
               <span>Ver auditoría completa</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -270,11 +301,11 @@ export default function Dashboard() {
                   return (
                     <div
                       key={mov.id}
-                      className="flex items-center justify-between p-4 hover:bg-slate-50/80 transition-colors"
+                      className="flex items-center justify-between p-3 sm:p-4 hover:bg-slate-50/80 transition-colors gap-3"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                         <div
-                          className={`h-9 w-9 rounded-xl flex items-center justify-center font-bold text-xs ${
+                          className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${
                             isIngreso
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-slate-100 text-slate-700 border border-slate-200'
@@ -282,18 +313,18 @@ export default function Dashboard() {
                         >
                           {isIngreso ? '+' : '-'}
                         </div>
-                        <div>
-                          <p className="text-sm font-semibold text-slate-800">
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-semibold text-slate-800 truncate">
                             {mov.descripcion || `Movimiento de tipo ${mov.tipo}`}
                           </p>
-                          <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
-                            <span>
+                          <p className="text-[11px] sm:text-xs text-slate-400 flex flex-wrap items-center gap-1 sm:gap-1.5 mt-0.5">
+                            <span className="truncate">
                               {usuario?.nombre || 'Usuario'} ({usuario?.rol || 'vendedor'})
                             </span>
                             {org?.nombre && (
                               <>
                                 <span>·</span>
-                                <span className="text-blue-600 font-medium">{org.nombre}</span>
+                                <span className="text-blue-600 font-medium truncate">{org.nombre}</span>
                               </>
                             )}
                             <span>·</span>
@@ -301,15 +332,15 @@ export default function Dashboard() {
                           </p>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-right shrink-0">
                         <span
-                          className={`text-sm font-bold ${
+                          className={`text-xs sm:text-sm font-bold ${
                             isIngreso ? 'text-emerald-600' : 'text-slate-800'
                           }`}
                         >
                           {isIngreso ? '+' : '-'} {formatCurrency(mov.monto)}
                         </span>
-                        <Badge variant="secondary" className="block mt-1 text-[10px] w-fit ml-auto">
+                        <Badge variant="secondary" className="block mt-1 text-[9px] sm:text-[10px] w-fit ml-auto py-0">
                           {mov.tipo}
                         </Badge>
                       </div>
