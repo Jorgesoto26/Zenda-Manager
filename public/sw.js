@@ -1,12 +1,14 @@
 // Zenda Manager Service Worker (PWA Offline & Installable)
-const CACHE_NAME = 'zenda-manager-pwa-v2';
+const CACHE_NAME = 'zenda-manager-pwa-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/favicon.ico',
   '/favicon.svg',
   '/assets/icon-192.png',
   '/assets/icon-512.png',
+  '/assets/logo.png',
   '/assets/logo_round.png'
 ];
 

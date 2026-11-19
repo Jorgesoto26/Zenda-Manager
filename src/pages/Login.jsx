@@ -40,12 +40,16 @@ export default function Login() {
 
       <div className="relative w-full max-w-md">
         {/* Logo and Brand */}
-        <div className="text-center mb-8">
-          <div className="inline-flex h-14 w-14 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 items-center justify-center text-white font-bold text-2xl shadow-xl shadow-blue-500/25 mb-4">
-            Z
+        <div className="flex flex-col items-center text-center mb-8">
+          <div className="w-24 h-24 rounded-3xl bg-white shadow-2xl shadow-black/40 flex items-center justify-center p-3.5 mb-4 border border-white/10 transition-transform duration-500 hover:scale-105">
+            <img
+              src="/assets/logo.png"
+              alt="Logo Zenda"
+              className="w-full h-full object-contain"
+            />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Zenda Manager</h1>
-          <p className="text-sm text-slate-400 mt-1">
+          <h1 className="text-3xl font-black tracking-tight text-white">Zenda Manager</h1>
+          <p className="text-sm font-medium text-slate-400 mt-1">
             Plataforma de Soporte Central & Administración
           </p>
         </div>

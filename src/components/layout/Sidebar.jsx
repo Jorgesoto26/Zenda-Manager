@@ -129,8 +129,8 @@ export function Sidebar({ isOpen, onClose }) {
         {/* Brand Header */}
         <div className="h-16 flex items-center justify-between px-5 sm:px-6 border-b border-slate-800/80">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-blue-500/20 shrink-0">
-              Z
+            <div className="h-9 w-9 rounded-xl bg-white p-1 flex items-center justify-center shadow-md shadow-black/20 shrink-0">
+              <img src="/assets/logo.png" alt="Zenda" className="w-full h-full object-contain" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-bold text-base text-white tracking-tight truncate">
