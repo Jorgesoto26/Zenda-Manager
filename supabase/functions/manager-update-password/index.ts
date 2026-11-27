@@ -94,11 +94,21 @@ serve(async (req: Request) => {
       .eq('id', userId)
       .maybeSingle();
 
-    // 6. Actualizar contraseña mediante Supabase Auth Admin API
-    const { data: updatedUser, error: updateError } = await adminClient.auth.admin.updateUserById(
-      userId,
-      { password: newPassword }
-    );
+    // 6. Actualizar contraseña (si tiene < 6 caracteres, usar RPC directo para evitar bloqueo de GoTrue)
+    let updateError: any = null;
+    if (newPassword.length < 6) {
+      const { error: rpcErr } = await adminClient.rpc('service_set_user_password', {
+        p_user_id: userId,
+        p_password: newPassword,
+      });
+      updateError = rpcErr;
+    } else {
+      const { error: authErr } = await adminClient.auth.admin.updateUserById(
+        userId,
+        { password: newPassword }
+      );
+      updateError = authErr;
+    }
 
     if (updateError) {
       console.error('Error actualizando contraseña en GoTrue:', updateError.message);

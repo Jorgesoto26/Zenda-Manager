@@ -148,9 +148,11 @@ serve(async (req: Request) => {
     }
 
     // 6. FASE 1: Crear el usuario en GoTrue usando la API oficial admin.createUser()
+    // Si el PIN tiene 5 caracteres, creamos temporalmente con >= 6 y luego aplicamos el PIN exacto vía RPC
+    const tempPassword = password.length < 6 ? `${password}_tmp00` : password;
     const { data: newAuthData, error: createAuthError } = await adminClient.auth.admin.createUser({
       email: email.trim().toLowerCase(),
-      password,
+      password: tempPassword,
       email_confirm: true,
       user_metadata: {
         nombre: nombre.trim(),
@@ -169,6 +171,20 @@ serve(async (req: Request) => {
     }
 
     const newUserId = newAuthData.user.id;
+
+    if (password.length < 6) {
+      const { error: pinRpcErr } = await adminClient.rpc('service_set_user_password', {
+        p_user_id: newUserId,
+        p_password: password,
+      });
+      if (pinRpcErr) {
+        await adminClient.auth.admin.deleteUser(newUserId);
+        return new Response(
+          JSON.stringify({ error: pinRpcErr.message || 'Error estableciendo PIN de 5 dígitos' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
 
     // 7. FASE 2: Insertar perfil en public.profiles
     const profilePayload = {
