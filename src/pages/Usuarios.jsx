@@ -255,8 +255,8 @@ export default function Usuarios() {
   const handleSavePassword = async (e) => {
     e.preventDefault();
     if (!passwordUser) return;
-    if (!newPassword || newPassword.length < 6) {
-      toast.error('La contraseña debe tener al menos 6 caracteres');
+    if (!newPassword || newPassword.length < 5) {
+      toast.error('La contraseña debe tener al menos 5 caracteres');
       return;
     }
 
@@ -1325,7 +1325,7 @@ export default function Usuarios() {
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
+                placeholder="Mínimo 5 caracteres"
                 className="pr-20 font-mono text-sm"
               />
               <div className="absolute right-1.5 top-1.5 flex items-center gap-1">

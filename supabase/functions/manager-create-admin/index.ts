@@ -119,9 +119,9 @@ serve(async (req: Request) => {
       );
     }
 
-    if (typeof password !== 'string' || password.length < 6) {
+    if (typeof password !== 'string' || password.length < 5) {
       return new Response(
-        JSON.stringify({ error: 'La contraseña debe tener al menos 6 caracteres' }),
+        JSON.stringify({ error: 'La contraseña debe tener al menos 5 caracteres' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }

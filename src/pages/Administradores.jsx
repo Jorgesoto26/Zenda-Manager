@@ -114,8 +114,8 @@ export default function Administradores() {
       toast.error('Debe seleccionar una organización para el administrador');
       return;
     }
-    if (formData.password.length < 6) {
-      toast.error('La contraseña debe tener al menos 6 caracteres');
+    if (formData.password.length < 5) {
+      toast.error('La contraseña debe tener al menos 5 caracteres');
       return;
     }
 
@@ -458,7 +458,7 @@ export default function Administradores() {
                 required
                 value={formData.password}
                 onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder="Mínimo 6 caracteres"
+                placeholder="Mínimo 5 caracteres"
               />
             </div>
           </div>
