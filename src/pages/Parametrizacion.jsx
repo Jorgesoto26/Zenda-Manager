@@ -17,6 +17,7 @@ import {
   DollarSign,
   Clock,
   ShieldAlert,
+  Trash2,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -32,6 +33,10 @@ import {
 import {
   getGlobalBillingConfig,
   updateGlobalBillingConfig,
+  getBillingBankAccounts,
+  createBillingBankAccount,
+  updateBillingBankAccount,
+  deleteBillingBankAccount,
 } from '@/services/billingManagerService';
 import { BillingMigrationBanner } from '@/components/billing/BillingMigrationBanner';
 import { useSupport } from '@/context/SupportContext';
@@ -84,6 +89,21 @@ export default function Parametrizacion() {
   const [billingSaving, setBillingSaving] = useState(false);
   const [billingNeedsMigration, setBillingNeedsMigration] = useState(false);
 
+  // Estados de Cuentas Bancarias Parametrizables
+  const [bankAccounts, setBankAccounts] = useState([]);
+  const [bankModalOpen, setBankModalOpen] = useState(false);
+  const [editingBank, setEditingBank] = useState(null);
+  const [savingBank, setSavingBank] = useState(false);
+  const [bankForm, setBankForm] = useState({
+    banco: '',
+    tipo_cuenta: 'Ahorros',
+    numero_cuenta: '',
+    titular_cuenta: '',
+    nit_titular: '',
+    orden: 0,
+    activo: true,
+  });
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
@@ -102,12 +122,18 @@ export default function Parametrizacion() {
   const loadBillingConfig = useCallback(async () => {
     setBillingLoading(true);
     try {
-      const res = await getGlobalBillingConfig();
-      if (res.needsMigration) {
+      const [res, banksRes] = await Promise.all([
+        getGlobalBillingConfig(),
+        getBillingBankAccounts().catch(() => ({ data: [], needsMigration: false })),
+      ]);
+      if (res.needsMigration || banksRes.needsMigration) {
         setBillingNeedsMigration(true);
       }
       if (res.data) {
         setBillingConfig(res.data);
+      }
+      if (Array.isArray(banksRes.data)) {
+        setBankAccounts(banksRes.data);
       }
     } catch (err) {
       toast.error('Error al cargar parámetros globales de facturación', { description: err.message });
@@ -115,6 +141,86 @@ export default function Parametrizacion() {
       setBillingLoading(false);
     }
   }, []);
+
+  const handleOpenCreateBank = () => {
+    setEditingBank(null);
+    setBankForm({
+      banco: '',
+      tipo_cuenta: 'Ahorros',
+      numero_cuenta: '',
+      titular_cuenta: '',
+      nit_titular: '',
+      orden: bankAccounts.length,
+      activo: true,
+    });
+    setBankModalOpen(true);
+  };
+
+  const handleOpenEditBank = (acc) => {
+    setEditingBank(acc);
+    setBankForm({
+      banco: acc.banco || '',
+      tipo_cuenta: acc.tipo_cuenta || 'Ahorros',
+      numero_cuenta: acc.numero_cuenta || '',
+      titular_cuenta: acc.titular_cuenta || '',
+      nit_titular: acc.nit_titular || '',
+      orden: acc.orden ?? 0,
+      activo: acc.activo !== false,
+    });
+    setBankModalOpen(true);
+  };
+
+  const handleSaveBank = async (e) => {
+    e?.preventDefault?.();
+    if (!isSuperAdmin) {
+      toast.error('Permiso denegado', {
+        description: 'Solo Superadministradores pueden administrar cuentas bancarias.',
+      });
+      return;
+    }
+    if (!bankForm.banco.trim() || !bankForm.numero_cuenta.trim() || !bankForm.titular_cuenta.trim()) {
+      toast.error('Banco, número de cuenta y titular son obligatorios');
+      return;
+    }
+    setSavingBank(true);
+    try {
+      if (editingBank) {
+        await updateBillingBankAccount(editingBank.id, bankForm);
+        toast.success('Cuenta bancaria actualizada');
+      } else {
+        await createBillingBankAccount(bankForm);
+        toast.success('Cuenta bancaria creada');
+      }
+      setBankModalOpen(false);
+      loadBillingConfig();
+    } catch (err) {
+      toast.error('Error al guardar cuenta bancaria', { description: err.message });
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
+  const handleToggleBank = async (acc) => {
+    if (!isSuperAdmin) return;
+    try {
+      await updateBillingBankAccount(acc.id, { activo: !acc.activo });
+      toast.success(`Cuenta ${!acc.activo ? 'activada' : 'desactivada'}`);
+      loadBillingConfig();
+    } catch (err) {
+      toast.error('Error al cambiar estado de la cuenta', { description: err.message });
+    }
+  };
+
+  const handleDeleteBank = async (acc) => {
+    if (!isSuperAdmin) return;
+    try {
+      await deleteBillingBankAccount(acc.id);
+      toast.success('Cuenta bancaria eliminada');
+      loadBillingConfig();
+    } catch (err) {
+      toast.error('Error al eliminar cuenta bancaria', { description: err.message });
+    }
+  };
 
   useEffect(() => {
     if (activeTab === 'facturacion') {
@@ -433,103 +539,104 @@ export default function Parametrizacion() {
             {/* Card 2: Cuentas Bancarias Oficiales de Recaudo */}
             <Card className="border border-slate-200 shadow-xs">
               <CardHeader className="pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-blue-600" />
-                  <div>
-                    <CardTitle className="text-base font-bold text-slate-900">
-                      Datos Bancarios Oficiales (Reactiva)
-                    </CardTitle>
-                    <p className="text-xs text-slate-500">
-                      Información presentada en Zendapp para transferencias bancarias
-                    </p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="h-5 w-5 text-blue-600" />
+                    <div>
+                      <CardTitle className="text-base font-bold text-slate-900">
+                        Cuentas Bancarias de Recaudo
+                      </CardTitle>
+                      <p className="text-xs text-slate-500">
+                        Cuentas disponibles en Zendapp para que el cliente elija dónde transferir
+                      </p>
+                    </div>
                   </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleOpenCreateBank}
+                    disabled={!isSuperAdmin}
+                    className="gap-1.5 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Agregar Cuenta
+                  </Button>
                 </div>
               </CardHeader>
               <CardContent className="p-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Entidad Bancaria *
-                    </label>
-                    <Input
-                      required
-                      value={billingConfig.banco}
-                      onChange={(e) =>
-                        setBillingConfig({ ...billingConfig, banco: e.target.value })
-                      }
-                      placeholder="Bancolombia"
-                    />
+                {bankAccounts.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+                    No hay cuentas bancarias parametrizadas todavía. Haz clic en <strong>Agregar Cuenta</strong> para crear una.
                   </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {bankAccounts.map((acc) => (
+                      <div
+                        key={acc.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900">{acc.banco}</span>
+                            <Badge variant={acc.activo ? 'success' : 'secondary'}>
+                              {acc.tipo_cuenta}
+                            </Badge>
+                            {!acc.activo && <Badge variant="secondary">Inactiva</Badge>}
+                          </div>
+                          <p className="text-sm font-mono font-semibold text-blue-700">
+                            {acc.numero_cuenta}
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            {acc.titular_cuenta}
+                            {acc.nit_titular ? ` · NIT/Doc: ${acc.nit_titular}` : ''}
+                          </p>
+                        </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Tipo de Cuenta *
-                    </label>
-                    <select
-                      value={billingConfig.tipo_cuenta}
-                      onChange={(e) =>
-                        setBillingConfig({ ...billingConfig, tipo_cuenta: e.target.value })
-                      }
-                      className="w-full h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="Ahorros">Cuenta de Ahorros</option>
-                      <option value="Corriente">Cuenta Corriente</option>
-                    </select>
+                        {isSuperAdmin && (
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleToggleBank(acc)}
+                              className="text-xs"
+                            >
+                              {acc.activo ? 'Desactivar' : 'Activar'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenEditBank(acc)}
+                              title="Editar cuenta"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDeleteBank(acc)}
+                              className="text-red-600 hover:text-red-700"
+                              title="Eliminar cuenta"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                </div>
+                )}
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Número de Cuenta *
-                  </label>
-                  <Input
-                    required
-                    value={billingConfig.numero_cuenta}
-                    onChange={(e) =>
-                      setBillingConfig({ ...billingConfig, numero_cuenta: e.target.value })
-                    }
-                    placeholder="123-456789-00"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Titular de la Cuenta *
-                    </label>
-                    <Input
-                      required
-                      value={billingConfig.titular_cuenta}
-                      onChange={(e) =>
-                        setBillingConfig({ ...billingConfig, titular_cuenta: e.target.value })
-                      }
-                      placeholder="REACTIVA S.A.S"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      NIT / Documento Titular *
-                    </label>
-                    <Input
-                      required
-                      value={billingConfig.nit_titular}
-                      onChange={(e) =>
-                        setBillingConfig({ ...billingConfig, nit_titular: e.target.value })
-                      }
-                      placeholder="901.XXX.XXX-X"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4 flex justify-end">
+                <div className="pt-3 border-t border-slate-100 flex justify-end">
                   <Button
                     type="submit"
                     loading={billingSaving}
                     className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs gap-2"
                   >
                     <Save className="h-4 w-4" />
-                    <span>Guardar Cambios de Facturación</span>
+                    <span>Guardar Tarifas y Ciclos</span>
                   </Button>
                 </div>
               </CardContent>
@@ -727,6 +834,114 @@ export default function Parametrizacion() {
             </Button>
             <Button type="submit" loading={saving}>
               {editingConcepto ? 'Guardar Cambios' : 'Crear Parámetro'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal Crear / Editar Cuenta Bancaria */}
+      <Modal
+        isOpen={bankModalOpen}
+        onClose={() => setBankModalOpen(false)}
+        title={editingBank ? 'Editar Cuenta Bancaria' : 'Nueva Cuenta Bancaria'}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveBank} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Entidad Bancaria / Billetera *
+              </label>
+              <Input
+                required
+                value={bankForm.banco}
+                onChange={(e) => setBankForm({ ...bankForm, banco: e.target.value })}
+                placeholder="Ej. Bancolombia, Nequi, Daviplata"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tipo de Cuenta *
+              </label>
+              <select
+                value={bankForm.tipo_cuenta}
+                onChange={(e) => setBankForm({ ...bankForm, tipo_cuenta: e.target.value })}
+                className="w-full h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="Ahorros">Ahorros</option>
+                <option value="Corriente">Corriente</option>
+                <option value="Billetera Digital">Billetera Digital</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Número de Cuenta / Celular *
+            </label>
+            <Input
+              required
+              value={bankForm.numero_cuenta}
+              onChange={(e) => setBankForm({ ...bankForm, numero_cuenta: e.target.value })}
+              placeholder="Ej. 123-456789-00"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Titular de la Cuenta *
+              </label>
+              <Input
+                required
+                value={bankForm.titular_cuenta}
+                onChange={(e) => setBankForm({ ...bankForm, titular_cuenta: e.target.value })}
+                placeholder="Nombre o Razón Social"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                NIT / Documento Titular
+              </label>
+              <Input
+                value={bankForm.nit_titular}
+                onChange={(e) => setBankForm({ ...bankForm, nit_titular: e.target.value })}
+                placeholder="Ej. 901.XXX.XXX-X"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 items-center">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Orden de visualización
+              </label>
+              <Input
+                type="number"
+                value={bankForm.orden}
+                onChange={(e) => setBankForm({ ...bankForm, orden: e.target.value })}
+              />
+            </div>
+
+            <div className="flex items-center gap-2 pt-4">
+              <input
+                type="checkbox"
+                checked={bankForm.activo}
+                onChange={(e) => setBankForm({ ...bankForm, activo: e.target.checked })}
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+              />
+              <span className="text-xs font-semibold text-slate-700">Cuenta Activa</span>
+            </div>
+          </div>
+
+          <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
+            <Button type="button" variant="outline" onClick={() => setBankModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={savingBank}>
+              {editingBank ? 'Guardar Cambios' : 'Crear Cuenta'}
             </Button>
           </div>
         </form>

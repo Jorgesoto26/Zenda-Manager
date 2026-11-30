@@ -617,3 +617,81 @@ export async function updateGlobalBillingConfig(params) {
 
   return result;
 }
+
+/**
+ * Listar todas las cuentas bancarias parametrizadas (activas e inactivas)
+ */
+export async function getBillingBankAccounts() {
+  const { data, error } = await supabase
+    .from('billing_bank_accounts')
+    .select('*')
+    .order('orden', { ascending: true })
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    if (error.code === '42P01') {
+      return { data: [], needsMigration: true };
+    }
+    throw error;
+  }
+  return { data: data || [], needsMigration: false };
+}
+
+/**
+ * Crear una nueva cuenta bancaria para recaudo de suscripciones
+ */
+export async function createBillingBankAccount(account) {
+  const payload = {
+    banco: String(account.banco || '').trim(),
+    tipo_cuenta: String(account.tipo_cuenta || 'Ahorros').trim(),
+    numero_cuenta: String(account.numero_cuenta || '').trim(),
+    titular_cuenta: String(account.titular_cuenta || '').trim(),
+    nit_titular: String(account.nit_titular || '').trim(),
+    activo: account.activo !== undefined ? Boolean(account.activo) : true,
+    orden: parseInt(account.orden, 10) || 0,
+  };
+  const { data, error } = await supabase
+    .from('billing_bank_accounts')
+    .insert(payload)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Actualizar una cuenta bancaria existente
+ */
+export async function updateBillingBankAccount(id, account) {
+  const payload = {
+    updated_at: new Date().toISOString(),
+  };
+  if (account.banco !== undefined) payload.banco = String(account.banco).trim();
+  if (account.tipo_cuenta !== undefined) payload.tipo_cuenta = String(account.tipo_cuenta).trim();
+  if (account.numero_cuenta !== undefined) payload.numero_cuenta = String(account.numero_cuenta).trim();
+  if (account.titular_cuenta !== undefined) payload.titular_cuenta = String(account.titular_cuenta).trim();
+  if (account.nit_titular !== undefined) payload.nit_titular = String(account.nit_titular).trim();
+  if (account.activo !== undefined) payload.activo = Boolean(account.activo);
+  if (account.orden !== undefined) payload.orden = parseInt(account.orden, 10) || 0;
+
+  const { data, error } = await supabase
+    .from('billing_bank_accounts')
+    .update(payload)
+    .eq('id', id)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Eliminar una cuenta bancaria parametrizada
+ */
+export async function deleteBillingBankAccount(id) {
+  const { error } = await supabase
+    .from('billing_bank_accounts')
+    .delete()
+    .eq('id', id);
+  if (error) throw error;
+  return true;
+}
